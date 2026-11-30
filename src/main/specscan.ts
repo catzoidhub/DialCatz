@@ -46,7 +46,7 @@ export function scanFolder(root: string): FoundSpec[] {
     if (depth > MAX_DEPTH || seen > MAX_ENTRIES) return;
     let entries: import('node:fs').Dirent[];
     try {
-      entries = readdirSync(dir, { withFileTypes: true });
+      entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     } catch {
       return;
     }

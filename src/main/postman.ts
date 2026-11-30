@@ -50,7 +50,8 @@ function jsonFiles(path: string, out: string[] = []): string[] {
     if (/\.(json|ya?ml)$/i.test(path)) out.push(path);
     return out;
   }
-  for (const name of readdirSync(path)) {
+  // Sorted: Linux lists a folder in no set order, and the Import dialog should show the same list everywhere.
+  for (const name of readdirSync(path).sort()) {
     if (out.length >= MAX_FILES) break;
     if (name.startsWith('.') || name === '__MACOSX') continue;
     if (name === 'node_modules') continue;

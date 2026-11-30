@@ -135,7 +135,7 @@ export function readYaakFolder(dir: string): Obj | null {
   const INTO: Record<string, string> = { workspace: 'workspaces', environment: 'environments', folder: 'folders', http_request: 'httpRequests', grpc_request: 'grpcRequests', websocket_request: 'websocketRequests' };
   let n = 0;
   const walk = (d: string, depth: number) => {
-    for (const f of readdirSync(d)) {
+    for (const f of readdirSync(d).sort()) {
       if (f.startsWith('.') || f === 'node_modules') continue;
       const p = join(d, f);
       const st = lstatSync(p);

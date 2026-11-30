@@ -202,7 +202,7 @@ export function stopUsingFolder(id: string): Workspace {
 
 export function list(): WorkspaceSummary[] {
   const out: WorkspaceSummary[] = [];
-  for (const name of readdirSync(dir())) {
+  for (const name of readdirSync(dir()).sort()) {
     if (!name.endsWith('.json')) continue;
     try {
       const w = load(name.slice(0, -5));
