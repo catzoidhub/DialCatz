@@ -3,7 +3,7 @@ import { currentOS } from '@shared/platform';
 import type { ReleaseNote } from '@shared/types';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CatMood from './CatMood.vue';
-import { appVersion, settings, tabs, updateOpenAuto, updateState } from '../state';
+import { appVersion, attempt, settings, tabs, updateOpenAuto, updateState } from '../state';
 import { openCommunity, openDonate, openRepo } from '../support';
 import StarIcon from './StarIcon.vue';
 import dialcatzLogo from '../assets/logos/dialcatz.png';
@@ -87,7 +87,8 @@ function md(src: string): string {
 const close = () => emit('close');
 const check = () => api.updateCheck().catch(() => undefined);
 const download = () => api.updateDownload().catch(() => undefined);
-const restart = () => api.updateInstall('now').catch(() => undefined);
+// A Linux .deb installs first: a cancelled password or a failed install says why, and nothing quits.
+const restart = () => attempt(() => api.updateInstall('now'));
 async function later() {
   await api.updateInstall('quit');
   close();

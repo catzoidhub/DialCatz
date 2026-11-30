@@ -284,7 +284,21 @@ app.on('open-url', (e, url) => {
   else app.once('ready', () => handleLink(url));
 });
 app.on('activate', () => createWindow());
-app.on('before-quit', () => {
+/** A Linux .deb set to install on quit, installed already (or tried) before this quit: the second before-quit goes on. */
+let debOnQuitDone = false;
+/** File → Exit (Ctrl+Q) was chosen: the user is there for a password prompt. */
+let userQuit = false;
+app.on('before-quit', (e) => {
+  // Linux .deb with "Install when I quit": one password (polkit) before DialCatz goes, then quit again. Only when the
+  // user quits — the window closed, or File → Exit — never on a system shutdown or logout (SIGTERM, every window still
+  // open), where no one is there for the prompt. Electron handles SIGTERM itself, so a signal handler cannot tell.
+  const byUser = userQuit || BrowserWindow.getAllWindows().every((w) => w.isDestroyed());
+  if (!debOnQuitDone && byUser && updates.debOnQuit()) {
+    e.preventDefault();
+    debOnQuitDone = true;
+    void updates.installOnQuitDeb().finally(() => app.quit());
+    return;
+  }
   mock.stopAll();
   quitting = true;
   if (win && !win.isDestroyed()) saveBounds(win);
@@ -1877,7 +1891,7 @@ function applyMenu(): void {
           { type: 'separator' },
           { label: 'Save Request', accelerator: 'CmdOrCtrl+S', click: cmd('save') },
           { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: cmd('closeTab') },
-          ...(mac ? [] : [{ type: 'separator' as const }, { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: cmd('settings') }, { type: 'separator' as const }, { role: 'quit' as const, label: 'Exit' }]),
+          ...(mac ? [] : [{ type: 'separator' as const }, { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: cmd('settings') }, { type: 'separator' as const }, { label: 'Exit', accelerator: 'Ctrl+Q', click: () => ((userQuit = true), app.quit()) }]),
         ],
       },
       { role: 'editMenu' },

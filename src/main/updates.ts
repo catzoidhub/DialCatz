@@ -5,6 +5,9 @@ import { installId } from './reports';
 import { siteBase } from './shared';
 import { downloadLink } from '@shared/platform';
 import { store } from './store';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runAsRootLinux, shq } from './linuxadmin';
 
 /**
  * In-app updates (Catzoid family #54) with electron-updater. The feed is the Catzoid site's
@@ -129,6 +132,23 @@ async function notesBetween(from: string, to: string, info: UpdateInfo): Promise
 }
 
 let lastInfo: UpdateInfo | null = null;
+
+/** Linux: the package electron-builder built this copy as ('deb', 'rpm' …, its resources/package-type); null for an AppImage. */
+function linuxPackageType(): string | null {
+  if (process.platform !== 'linux' || process.env.APPIMAGE) return null;
+  try {
+    return readFileSync(join(process.resourcesPath, 'package-type'), 'utf8').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The file in the feed this copy downloads: its size is the one What's New shows (not the feed's first file). */
+function ownFile(url: string): boolean {
+  if (process.platform === 'darwin') return url.endsWith('.zip');
+  if (process.platform === 'win32') return url.endsWith('.exe');
+  return linuxPackageType() === 'deb' ? url.endsWith('.deb') : url.endsWith('.AppImage');
+}
 let notesTimer: NodeJS.Timeout | null = null;
 
 /** The offered version's notes are missing (see notesBetween). */
@@ -189,8 +209,8 @@ export async function check(byUser: boolean): Promise<UpdateState> {
     } else if (!byUser && prefs().skipped === info.version) {
       set({ kind: 'idle' });
     } else {
-      const zip = info.files?.find((f) => f.url.endsWith('.zip')) ?? info.files?.[0];
-      set({ kind: 'available', version: info.version, current: app.getVersion(), size: zip?.size ?? null, notes: await notesBetween(app.getVersion(), info.version, info) });
+      const own = info.files?.find((f) => ownFile(f.url)) ?? info.files?.[0];
+      set({ kind: 'available', version: info.version, current: app.getVersion(), size: own?.size ?? null, notes: await notesBetween(app.getVersion(), info.version, info) });
       lastInfo = info;
       retryNotes();
       notify(info.version);
@@ -230,17 +250,67 @@ export function cancelDownload(): void {
   cancel?.cancel();
 }
 
-export function install(when: 'now' | 'quit'): void {
+export async function install(when: 'now' | 'quit'): Promise<void> {
   if (state.kind !== 'downloaded') return;
   if (when === 'now') {
+    // Linux .deb: installed before DialCatz quits, with one password; a cancel or a refusal throws and nothing quits.
+    if (await installDeb()) {
+      // Installed: nothing is left for the quit (an earlier "Install when I quit" included).
+      if (state.kind === 'downloaded') set({ ...state, onQuit: false });
+      app.relaunch();
+      app.quit();
+      return;
+    }
     // isForceRunAfter true: the new version opens after the swap. Silent on Windows: the installer is the assisted
     // NSIS one (oneClick false), and run without /S it showed its "Who should this application be installed for?"
     // page and waited for a click while DialCatz was already gone (seen in the VM, 1.2.2 → 1.2.3, 2026-11-18).
     setImmediate(() => autoUpdater.quitAndInstall(process.platform === 'win32', true));
   } else {
-    autoUpdater.autoInstallOnAppQuit = true;
+    // A .deb installs on quit through installOnQuitDeb, never through electron-updater's dpkg -i.
+    autoUpdater.autoInstallOnAppQuit = linuxPackageType() !== 'deb';
     set({ ...state, onQuit: true });
   }
+}
+
+/**
+ * Linux .deb (as DevCatz's AppUpdater.installDeb): installs the downloaded package with one password (polkit), and
+ * apt-get waits up to 3 minutes for another package manager instead of failing. electron-updater's own route runs
+ * `dpkg -i`, which fails at once while Ubuntu's apt-daily / unattended-upgrades holds the lock (right after a boot),
+ * then asks for the password a second time for `apt-get install -f`, and leaves the app open with no error (DevCatz in
+ * the Ubuntu VM, 1.2.36 → 1.2.37, 2026-11-30). False for every other build. Throws when cancelled or refused.
+ */
+function installDeb(): Promise<boolean> {
+  // A second Restart click while the password dialog is open waits for the same install.
+  debInstall ??= runDebInstall().finally(() => (debInstall = null));
+  return debInstall;
+}
+let debInstall: Promise<boolean> | null = null;
+
+async function runDebInstall(): Promise<boolean> {
+  if (linuxPackageType() !== 'deb') return false;
+  const file = (autoUpdater as unknown as { installerPath?: string | null }).installerPath;
+  if (!file) throw new Error('The downloaded update is gone: download it again.');
+  const r = await runAsRootLinux(`apt-get install -y --allow-downgrades ${shq(file)}`);
+  if (r.ok) {
+    autoUpdater.autoInstallOnAppQuit = false;
+    return true;
+  }
+  if (r.cancelled) throw new Error('Cancelled');
+  if (/Could not get lock|lock-frontend|is held by process/i.test(r.message)) {
+    throw new Error('Another program is still installing software (Software Updater, automatic updates). Try again when it has finished.');
+  }
+  const line = r.message.split('\n').filter((l) => /^E:/.test(l)).pop() ?? r.message.split('\n').pop() ?? '';
+  throw new Error(`The update could not be installed: ${line.replace(/^E:\s*/, '')}`);
+}
+
+/**
+ * Linux .deb, "Install when I quit": true when quitting should wait for installDeb first (a downloaded update the user
+ * chose to install on quit). The caller holds the quit, runs installOnQuitDeb, then quits again.
+ */
+export const debOnQuit = (): boolean => linuxPackageType() === 'deb' && state.kind === 'downloaded' && state.onQuit;
+/** Quiet on a cancel or a failure: the update stays downloaded and What's New offers it again. */
+export async function installOnQuitDeb(): Promise<void> {
+  await installDeb().catch((e) => console.error('install on quit:', (e as Error).message));
 }
 
 export function skip(version: string): void {
