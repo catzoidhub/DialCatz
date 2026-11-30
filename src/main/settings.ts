@@ -1,5 +1,5 @@
 import { nativeTheme } from 'electron';
-import { AI_FEATURES, AI_PROVIDERS, type AiFeature, type AiProvider, type DialCatzSettings, type DialCatzSettingsPatch, type McatzpSettings, type RequestDefaults, type SupportRating, type SupportState, type Theme } from '@shared/types';
+import { AI_FEATURES, AI_PROVIDERS, type AiFeature, type AiProvider, type DialCatzSettings, type DialCatzSettingsPatch, type McatzpSettings, type RequestDefaults, type SupportHeard, type SupportRating, type SupportState, type Theme } from '@shared/types';
 import { AUTO_HEADERS } from '@shared/request';
 import { cleanClients } from './mcatzp/clients';
 import { store } from './store';
@@ -30,6 +30,10 @@ function mcatzpOf(m: Partial<McatzpSettings> | undefined): McatzpSettings {
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
 const STATUSES: SupportRating['status'][] = ['none', 'pending', 'approved', 'hidden'];
 const stars = (v: unknown) => Math.round(Number(v)) >= 1 && Math.round(Number(v)) <= 5;
+const heardOf = (h: unknown): SupportHeard | null => {
+  const x = h as Partial<SupportHeard> | null | undefined;
+  return x && typeof x.source === 'string' && /^[a-z-]{1,40}$/.test(x.source) ? { source: x.source, detail: typeof x.detail === 'string' ? x.detail.slice(0, 200) : null, at: num(x.at) ?? Date.now() } : null;
+};
 function supportOf(x: Partial<SupportState> | undefined): SupportState {
   const r = x?.rating;
   const q = x?.ratingQueued;
@@ -41,6 +45,10 @@ function supportOf(x: Partial<SupportState> | undefined): SupportState {
     rating: r && stars(r.rating) ? { rating: Math.round(r.rating), text: typeof r.text === 'string' ? r.text : null, status: STATUSES.includes(r.status) ? r.status : 'pending', version: String(r.version ?? ''), sentAt: num(r.sentAt) ?? Date.now(), reply: typeof r.reply === 'string' ? r.reply.slice(0, 2000) : null, repliedAt: typeof r.repliedAt === 'string' ? r.repliedAt : null } : null,
     replySeen: typeof x?.replySeen === 'string' ? x.replySeen.slice(0, 64) : null,
     ratingQueued: q && stars(q.rating) ? { rating: Math.round(q.rating), text: typeof q.text === 'string' ? q.text : null, at: num(q.at) ?? Date.now() } : null,
+    heard: heardOf(x?.heard),
+    heardQueued: heardOf(x?.heardQueued),
+    heardAsked: x?.heardAsked === true,
+    never: x?.never === true,
   };
 }
 
@@ -128,7 +136,7 @@ export function setSettings(patch: DialCatzSettingsPatch): DialCatzSettings {
     if (m.workspaces !== undefined) s.mcatzp.workspaces = ids(m.workspaces);
   }
   const sp = patch.support;
-  if (sp) s.support = supportOf({ ...s.support, ...(sp.later !== undefined ? { later: sp.later } : {}), ...(sp.laterAt !== undefined ? { laterAt: sp.laterAt } : {}), ...(sp.off !== undefined ? { off: sp.off } : {}), ...(sp.replySeen !== undefined ? { replySeen: sp.replySeen } : {}) });
+  if (sp) s.support = supportOf({ ...s.support, ...(sp.later !== undefined ? { later: sp.later } : {}), ...(sp.laterAt !== undefined ? { laterAt: sp.laterAt } : {}), ...(sp.off !== undefined ? { off: sp.off } : {}), ...(sp.replySeen !== undefined ? { replySeen: sp.replySeen } : {}), ...(sp.heardAsked !== undefined ? { heardAsked: sp.heardAsked } : {}), ...(sp.never !== undefined ? { never: sp.never } : {}) });
   store.setExtra(KEY, s);
   const conn = ai && (ai.provider !== undefined || ai.models !== undefined || ai.baseUrls !== undefined);
   if (patch.theme !== undefined || patch.browser !== undefined || conn) writeShared({ ...(patch.theme !== undefined ? { theme: s.theme } : {}), ...(patch.browser !== undefined ? { browser: s.browser } : {}), ...(conn ? { ai: { provider: s.ai.provider, models: s.ai.models, baseUrls: s.ai.baseUrls } } : {}) });

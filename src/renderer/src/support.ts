@@ -23,3 +23,9 @@ export async function openDonate(): Promise<void> {
   const s = await supportSite();
   if (s) void window.dialcatz.openUrl(`${s}/community#support`);
 }
+
+/** The repository (Catzoid #102): Star on GitHub opens it — asked once, never traded for anything. */
+export const REPO_URL = 'https://github.com/catzoidhub/DialCatz';
+export function openRepo(): void {
+  void window.dialcatz.openUrl(REPO_URL);
+}

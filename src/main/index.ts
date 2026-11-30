@@ -31,6 +31,7 @@ import * as ai from './ai-features';
 import { siteBase } from './shared';
 import * as updates from './updates';
 import * as reviews from './reviews';
+import * as heardfrom from './heardfrom';
 import * as uninstall from './uninstall';
 import * as reports from './reports';
 import { mergeRoutes } from './routemerge';
@@ -1350,6 +1351,10 @@ function api(): DialCatzApi {
     setUpdatePrefs: async (patch) => updates.setPrefs(patch ?? {}),
     ratingSend: (rating, text) => reviews.send(Number(rating), typeof text === 'string' ? text : null),
     ratingRefresh: () => reviews.refresh(),
+    heardSources: () => heardfrom.sources(),
+    heardSiblings: async () => [devcatz.installed() && 'devcatz', dbcatz.installed() && 'dbcatz', docatz.installed() && 'docatz'].filter((x): x is string => !!x),
+    heardPreview: async (source, detail) => JSON.stringify(heardfrom.body(String(source ?? ''), typeof detail === 'string' && detail.trim() ? detail.trim() : null), null, 2),
+    heardSend: (source, detail) => heardfrom.send(String(source ?? ''), typeof detail === 'string' ? detail : null),
     setCloseGuard: async (text) => void (closeGuard = typeof text === 'string' && text ? text.slice(0, 200) : null),
     uninstallPlan: async () => uninstall.plan(),
     uninstall: (removeShared) => uninstall.run(removeShared === true),
@@ -2030,6 +2035,8 @@ if (primary) app.whenReady().then(async () => {
   );
   // Ratings sent without a connection go by themselves (Catzoid #96).
   reviews.start(() => send('app:settings', settings()));
+  // "How did you hear about DialCatz?" answers given offline, the same way (Catzoid #101).
+  heardfrom.start(() => send('app:settings', settings()));
   const link = process.argv.find((a) => a.startsWith('dialcatz://'));
   if (link) handleLink(link);
   // Team workspaces: refresh identities, then sync every minute while the app runs.

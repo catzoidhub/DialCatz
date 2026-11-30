@@ -4,7 +4,8 @@ import type { ReleaseNote } from '@shared/types';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CatMood from './CatMood.vue';
 import { appVersion, settings, tabs, updateOpenAuto, updateState } from '../state';
-import { openCommunity, openDonate } from '../support';
+import { openCommunity, openDonate, openRepo } from '../support';
+import StarIcon from './StarIcon.vue';
 import dialcatzLogo from '../assets/logos/dialcatz.png';
 
 /**
@@ -170,6 +171,10 @@ const quitWord = currentOS === 'mac' ? 'quit' : 'close DialCatz';
           Catzoid is free and open source.
           <button type="button" class="link" @click="openCommunity">Joining the community</button> already helps a lot — or
           <button type="button" class="link" @click="openDonate">support us</button> if you like.
+        </p>
+        <!-- Catzoid #102: one quiet line, next to #94's; asked here only, never traded for anything. -->
+        <p class="text-xs opacity-60" :class="{ 'border-t border-base-300/60 pt-3': !supportLine }">
+          Like this release? <button type="button" class="link inline-flex items-center gap-1 align-bottom" @click="openRepo"><StarIcon :size="13" />Star DialCatz on GitHub</button>
         </p>
       </div>
 

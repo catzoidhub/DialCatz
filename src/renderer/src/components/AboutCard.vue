@@ -9,6 +9,7 @@ import dialcatzLogo from '../assets/logos/dialcatz.png';
 import docatzLogo from '../assets/logos/docatz.png';
 import mcatzpLogo from '../assets/logos/mcatzp.svg';
 import SupportCard from './SupportCard.vue';
+import { REPO_URL } from '../support';
 
 /**
  * Settings → About (Catzoid family #62; the app menu's About DialCatz opens it), laid out like DevCatz's AboutCard:
@@ -18,7 +19,7 @@ import SupportCard from './SupportCard.vue';
  * Uninstall (#55) sit here too.
  */
 const SLOGAN = 'Dial an endpoint. Hear it purr.';
-const REPO = 'https://github.com/catzoidhub/DialCatz';
+const REPO = REPO_URL;
 const LICENCE = { name: 'GPL-3.0', url: 'https://www.gnu.org/licenses/gpl-3.0.html' };
 const api = window.dialcatz;
 

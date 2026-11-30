@@ -758,7 +758,7 @@ export interface DialCatzSettings {
   mcatzp: McatzpSettings;
   support: SupportState;
 }
-export type DialCatzSettingsPatch = { theme?: Theme; browser?: string; ai?: Partial<Omit<AiSettings, 'keys'>>; requests?: Partial<RequestDefaults>; mcatzp?: Partial<Omit<McatzpSettings, 'clients'>>; support?: Partial<Pick<SupportState, 'later' | 'laterAt' | 'off' | 'replySeen'>> };
+export type DialCatzSettingsPatch = { theme?: Theme; browser?: string; ai?: Partial<Omit<AiSettings, 'keys'>>; requests?: Partial<RequestDefaults>; mcatzp?: Partial<Omit<McatzpSettings, 'clients'>>; support?: Partial<Pick<SupportState, 'later' | 'laterAt' | 'off' | 'replySeen' | 'heardAsked' | 'never'>> };
 
 /**
  * Support Catzoid (Catzoid #94): when this DialCatz first ran with the feature (the corner card waits 7 days after
@@ -777,6 +777,25 @@ export interface SupportState {
   ratingQueued: { rating: number; text: string | null; at: number } | null;
   /** The `rating.repliedAt` already shown in Settings → About: the dot on the rail's heart goes then. */
   replySeen: string | null;
+  /** "How did you hear about DialCatz?" (Catzoid #101): the answer given (kept even while it waits to be sent). Main process only. */
+  heard: SupportHeard | null;
+  /** An answer given without a connection: it goes by itself later. Main process only. */
+  heardQueued: SupportHeard | null;
+  /** The question was shown on its own once (after Not now, or for an install that rated before it existed). */
+  heardAsked: boolean;
+  /** Don't show again was pressed on the corner card: the question is then asked in Settings → About only. */
+  never: boolean;
+}
+/** One answer to "How did you hear about DialCatz?" (Catzoid #101): detail is the Other text or the Catzoid app's id. */
+export interface SupportHeard {
+  source: string;
+  detail: string | null;
+  at: number;
+}
+/** One answer offered for "How did you hear about DialCatz?" (Catzoid #101). */
+export interface HeardSource {
+  id: string;
+  label: string;
 }
 /** One rating of DialCatz (Catzoid #96). status: none = stars only; pending = the text waits for the team. */
 export interface SupportRating {
@@ -1702,6 +1721,14 @@ export interface DialCatzApi {
   ratingSend(rating: number, text: string | null): Promise<{ sent: boolean; queued: boolean }>;
   /** Reads this install's review again from the site (the team's reply, the status). */
   ratingRefresh(): Promise<void>;
+  /** "How did you hear about DialCatz?" (Catzoid #101): the answers to offer (the site's list, else a bundled copy). */
+  heardSources(): Promise<HeardSource[]>;
+  /** The other Catzoid apps installed here (devcatz, dbcatz, docatz): "Another Catzoid app" shows only with one. */
+  heardSiblings(): Promise<string[]>;
+  /** Exactly what answering sends, as JSON (Preview what is sent). */
+  heardPreview(source: string, detail: string | null): Promise<string>;
+  /** Sends the answer (detail: the Other text, or the Catzoid app's id); queued when offline. */
+  heardSend(source: string, detail: string | null): Promise<{ sent: boolean; queued: boolean }>;
   /** What closing the window would stop (a collection run), or null: closing then asks first (Catzoid #95). */
   setCloseGuard(text: string | null): Promise<void>;
   uninstallPlan(): Promise<UninstallPlan>;
@@ -1750,7 +1777,7 @@ export const API_METHODS = [
   'send', 'grpcDescribe', 'grpcPickProto', 'grpcCall', 'pickFile', 'pickDataFile', 'saveText', 'cancel', 'wsConnect', 'wsSend', 'wsPusherChannel', 'wsClose', 'oauthStatus', 'oauthToken', 'oauthClear', 'oauthCancel', 'oauthDiscover', 'clientCerts', 'clientCertSave', 'clientCertRemove', 'clientCertPick', 'saveResponse', 'history', 'addHistory', 'clearHistory',
   'servers', 'probeServer', 'connectWithToken', 'connectWithCode', 'refreshServer', 'disconnectServer', 'subscribeWorkspace', 'setPresence', 'presence', 'syncWorkspace', 'resolveConflict',
   'openUrl', 'exportWorkspace', 'exportEnvironment', 'importEnvironments', 'dbcatzInfo', 'dbcatzOpen', 'saveDbTarget', 'copyText', 'hostName',
-  'updateState', 'updateCheck', 'updateNotes', 'updateDownload', 'updateCancel', 'updateInstall', 'updateSkip', 'updatePrefs', 'setUpdatePrefs', 'ratingSend', 'ratingRefresh', 'setCloseGuard',
+  'updateState', 'updateCheck', 'updateNotes', 'updateDownload', 'updateCancel', 'updateInstall', 'updateSkip', 'updatePrefs', 'setUpdatePrefs', 'ratingSend', 'ratingRefresh', 'heardSources', 'heardSiblings', 'heardPreview', 'heardSend', 'setCloseGuard',
   'uninstallPlan', 'uninstall', 'reportPreview', 'reportSend', 'captureWindow', 'reportError', 'reportPrefs', 'setReportPrefs', 'mcatzpActivity', 'mcatzpClearActivity', 'mcatzpRevoke', 'mcatzpSetup', 'mcatzpUpdate', 'mcatzpInstall', 'mcatzpUninstall', 'mcatzpInstallCancel', 'mcatzpApprovals', 'mcatzpTargets', 'mcatzpAddToClient', 'mcatzpRemoveFromClient', 'mcatzpPending', 'mcatzpAnswer', 'mcatzpWindowReply',
 ] as const satisfies readonly (keyof DialCatzApi)[];
 

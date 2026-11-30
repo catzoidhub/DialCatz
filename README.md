@@ -8,6 +8,7 @@
   <a href="https://catzoid.com/docs">Docs</a> ·
   <a href="https://catzoid.com/community">Community</a>
 </p>
+<p align="center">If DialCatz helps you, a ⭐ on GitHub helps others find it.</p>
 
 An API client for HTTP, GraphQL and the live protocols — WebSocket, Socket.IO, Pusher, gRPC, Server-Sent Events and JSON-RPC — on macOS, Windows and Linux. Collections can follow an OpenAPI spec, check every response against it and run it as a mock server. Share your work with your team through Git, as files in a repository you already have, or live through your team’s own server, [DialCatz Den](https://github.com/catzoidhub/DialCatz-Den).
 
